@@ -54,22 +54,29 @@ SPEAKER_HEADER = re.compile(r"^\d+\.$")
 
 # 預言家查驗結果 - 黑（狼）
 SEER_RESULT_BLACK = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+(?:is|was|came?\s+back\s+as|result(?:ed)?\s+(?:as\s+)?|checked?\s+(?:as\s+)?)"
-    r"(?:a\s+)?(?:black|werewolf|wolf|lw\b)",
+    r"([\w][\w\s]{1,30}?)\s+(?:is|was)\s+(?:a\s+)?(?:werewolf|wolf|lw\b|black)\b"
+    r"|"
+    r"\bblack\b.{0,20}?\b([\w][\w\s]{1,30}?)\b"
+    r"|"
+    r"([\w][\w\s]{1,30}?)\s+\*is\s+(?:a\s+)?(?:werewolf|wolf)\*",
     re.I,
 )
+
 # 預言家查驗結果 - 白（村）
 SEER_RESULT_WHITE = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+(?:is|was|came?\s+back\s+as|result(?:ed)?\s+(?:as\s+)?|checked?\s+(?:as\s+)?)"
-    r"(?:a\s+)?(?:white|villager|town|human|not\s+(?:a\s+)?wolf)",
+    r"([\w][\w\s]{1,30}?)\s+\*is\s+human\*"
+    r"|"
+    r"([\w][\w\s]{1,30}?)\s+(?:is|was)\s+(?:a\s+)?(?:human|villager|white|town)\b",
     re.I,
 )
+
 # 被他人指控為狼
 ACCUSE_PATTERN = re.compile(
     r"([\w][\w\s]{1,30}?)\s+(?:is|seems?|looks?|sounds?|must\s+be|could\s+be|might\s+be)\s+"
     r"(?:a\s+)?(?:wolf|werewolf|lw\b|black|suspicious|the\s+wolf)",
     re.I,
 )
+
 # 投票指向
 VOTE_PATTERN = re.compile(
     r"(?:vote|execute|lynch|target|attack|kill)\s+(?:for\s+|on\s+|to\s+)?"
@@ -77,11 +84,42 @@ VOTE_PATTERN = re.compile(
     re.I,
 )
 
+# CO pattern - 針對日式術語
+CO_PATTERN = re.compile(
+    r"\b(?:seer\s+claim|medium\s+claim|i(?:'m| am)\s+(?:the\s+)?(?:seer|medium|hunter|madman))\b",
+    re.I,
+)
+
+NOT_ROLE_PATTERN = re.compile(
+    r"\bnot\s+(?:seer|medium|hunter|madman)\b",
+    re.I,
+)
+
+# 查驗結果特殊格式
+ASTERISK_RESULT = re.compile(
+    r"([\w][\w\s]{1,25}?)\s+\*is\s+(?:a\s+)?(human|werewolf|wolf)\*",
+    re.I,
+)
+
+# 系統結構性事件
+DAY_HEADER = re.compile(r"^={3,}\s*Day\s*(\d+)\s*={3,}", re.I | re.M)
+EXECUTION_RESULT = re.compile(
+    r"([\w][\w\s]{1,30}?)\s+was\s+executed\s+by\s+the\s+villagers",
+    re.I,
+)
+WOLF_ATTACK = re.compile(
+    r"([\w][\w\s]{1,30}?)\s+was\s+found\s+in\s+a\s+gruesome\s+state",
+    re.I,
+)
+VOTE_TALLY = re.compile(
+    r"([\w][\w\s]{1,30}?):\s+(\d+)\s+vote",
+    re.I,
+)
+
 @dataclass
 class Message:
     speaker: str
     text: str
-
 
 @dataclass
 class PlayerFeatures:
@@ -92,10 +130,10 @@ class PlayerFeatures:
     claim_counts: Counter = field(default_factory=Counter)
     negated_claim_counts: Counter = field(default_factory=Counter)
     keyword_counts: Counter = field(default_factory=Counter)
-    accused_as_wolf: int = 0   # 被他人公開指控為狼
-    voted_against: int = 0     # 被他人投票/點名
-    seer_black: int = 0        # 被宣稱查驗為黑（狼）
-    seer_white: int = 0        # 被宣稱查驗為白（村）
+    accused_as_wolf: int = 0   
+    voted_against: int = 0     
+    seer_black: int = 0        
+    seer_white: int = 0        
 
 
 class LocalLangChainLLM:
@@ -126,8 +164,6 @@ class LocalLangChainLLM:
         if not self.available or self._llm is None or ChatPromptTemplate is None:
             return {}
 
-        # --- 【關鍵修改開始】 ---
-        # 將字串中的 { 和 } 替換成雙大括號 {{ 和 }}，避免 LangChain 誤認為是變數
         safe_system = system_prompt.replace("{", "{{").replace("}", "}}")
         safe_user = user_prompt.replace("{", "{{").replace("}", "}}")
         
@@ -137,7 +173,6 @@ class LocalLangChainLLM:
                 ("human", safe_user),
             ]
         )
-        # --- 【關鍵修改結束】 ---
 
         chain = prompt | self._llm
         raw = chain.invoke({})
@@ -209,6 +244,45 @@ class ParserAgent:
             i = body_idx
         return messages
 
+    def extract_game_events(self, text: str, features: dict[str, PlayerFeatures]) -> None:
+        """從遊戲記錄裡抽取結構性事件：投票結果、死亡順序"""
+        normalized_to_name = {
+            self.normalize_name(name): name for name in features
+        }
+
+        def resolve(raw: str) -> str | None:
+            cleaned = raw.strip()
+            candidate = normalized_to_name.get(self.normalize_name(cleaned))
+            if candidate:
+                return candidate
+            for token in reversed(cleaned.split()):
+                m = normalized_to_name.get(self.normalize_name(token))
+                if m:
+                    return m
+            return None
+
+        # 被執行者（村民投票處決的）→ 稍微提高狼分
+        for m in EXECUTION_RESULT.finditer(text):
+            target = resolve(m.group(1))
+            if target:
+                features[target].voted_against += 2
+
+        # 被狼殺的（夜晚死亡）→ 幾乎確定是村民 → 大幅降低狼分
+        for m in WOLF_ATTACK.finditer(text):
+            target = resolve(m.group(1))
+            if target:
+                features[target].seer_white += 3 
+
+        # 投票tally：得票多的人是全村懷疑對象
+        for m in VOTE_TALLY.finditer(text):
+            target = resolve(m.group(1))
+            try:
+                votes = int(m.group(2))
+                if target and votes >= 5: 
+                    features[target].voted_against += votes // 3
+            except ValueError:
+                pass
+
     def build_feature_map(self, characters: Iterable[str], messages: list[Message]) -> dict[str, PlayerFeatures]:
         normalized_to_name = {self.normalize_name(name): name for name in characters}
         features = {name: PlayerFeatures(character=name) for name in characters}
@@ -254,14 +328,29 @@ class ParserAgent:
                     features[target].voted_against += 1
 
             for m in SEER_RESULT_BLACK.finditer(message.text):
-                target = resolve(m.group(1))
-                if target and target != speaker:
-                    features[target].seer_black += 1
+                # 因為 regex 裡有 | 運算符產生多個 group，用 next 安全提取有抓到字串的那個 group
+                raw_name = next((g for g in m.groups() if g), None)
+                if raw_name:
+                    target = resolve(raw_name)
+                    if target and target != speaker:
+                        features[target].seer_black += 1
 
             for m in SEER_RESULT_WHITE.finditer(message.text):
+                raw_name = next((g for g in m.groups() if g), None)
+                if raw_name:
+                    target = resolve(raw_name)
+                    if target and target != speaker:
+                        features[target].seer_white += 1
+
+            # 處理 *is human* / *is a werewolf* 格式
+            for m in ASTERISK_RESULT.finditer(message.text):
                 target = resolve(m.group(1))
+                result_type = m.group(2).lower()
                 if target and target != speaker:
-                    features[target].seer_white += 1
+                    if "wolf" in result_type or "werewolf" in result_type:
+                        features[target].seer_black += 1
+                    else:
+                        features[target].seer_white += 1
 
         return features
 
@@ -316,7 +405,10 @@ class ParserAgent:
 
     def run(self, characters: Iterable[str], text: str) -> dict[str, PlayerFeatures]:
         character_list = list(characters)
-        features = self.build_feature_map(character_list, self.parse_messages(text))
+        messages = self.parse_messages(text)
+        features = self.build_feature_map(character_list, messages)
+        # 呼叫新加入的 extract_game_events 提取系統死亡與投票結果
+        self.extract_game_events(text, features)
         self._inject_langchain_hints(character_list, text, features)
         return features
 
@@ -379,7 +471,6 @@ class ReasonerAgent:
         ambiguity = sum(1 for role in ("Seer", "Medium", "Hunter", "Madman") if claims[role] > 0)
         conflict = max(0, ambiguity - 1)
 
-        # seer_black 是最強信號：被查黑幾乎確定是狼
         seer_black = features.seer_black
         seer_white = features.seer_white
 
@@ -390,7 +481,7 @@ class ReasonerAgent:
             + 0.18 * kw["alignment_terms"]
             + 0.08 * kw["vote_terms"]
             + 0.15 * active
-            - 2.50 * seer_black   # 被查黑的人不太可能是預言家
+            - 2.50 * seer_black   
             + 0.30 * seer_white
         )
         medium = (
@@ -417,7 +508,7 @@ class ReasonerAgent:
             + 0.20 * mentions["Madman"]
             + 0.08 * kw["wolf_terms"]
             + 0.06 * active
-            - 1.00 * seer_black   # Madman 是人類陣營，被查黑是異常
+            - 1.00 * seer_black   
         )
         wolf = (
             0.50 * kw["wolf_terms"]
@@ -431,8 +522,8 @@ class ReasonerAgent:
             - 0.55 * neg["Seer"]
             - 0.55 * neg["Medium"]
             + 0.06 * active
-            + 4.00 * seer_black        # 被查黑 = 最強狼人信號
-            - 2.00 * seer_white        # 被查白 = 大幅降低
+            + 4.00 * seer_black        
+            - 2.00 * seer_white        
             + 1.80 * features.accused_as_wolf
             + 0.60 * features.voted_against
         )
@@ -449,7 +540,7 @@ class ReasonerAgent:
             - 0.30 * claims["Medium"]
             - 0.25 * claims["Hunter"]
             - 0.20 * claims["Madman"]
-            - 4.00 * seer_black        # 被查黑基本排除村民
+            - 4.00 * seer_black        
             + 1.50 * seer_white
             - 0.80 * features.accused_as_wolf
         )
@@ -486,13 +577,12 @@ class SolverAgent:
             limits["Hunter"] = 1
             limits["Madman"] = 1
         villagers = player_count - sum(limits.values())
-        limits["Villager"] = max(villagers, 0)  # 防止負數
+        limits["Villager"] = max(villagers, 0)
         return limits
 
     def greedy_assign(self, scores: dict[str, dict[str, float]], limits: Counter) -> dict[str, str]:
         remaining = set(scores)
         assignment: dict[str, str] = {}
-        # Wolf AP 佔 60%，Werewolf 必須優先分配，準確率直接影響最終分數
         priority = ["Werewolf", "Seer", "Medium", "Hunter", "Madman"]
         for role in priority:
             count = limits.get(role, 0)
