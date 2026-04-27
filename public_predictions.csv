@@ -1,0 +1,277 @@
+id,index,character,role,wolf_score
+1,01,Optimist Gerd,Villager,0.001000
+2,01,Boy Peter,Villager,0.115473
+3,01,Village Girl Pamela,Hunter,0.464359
+4,01,Shepherd Katharina,Werewolf,0.989694
+5,01,Outlaw Dieter,Madman,0.352432
+6,01,Baker Otto,Villager,0.171322
+7,01,Traveler Nicholas,Werewolf,0.976009
+8,01,Sister Friedel,Seer,0.443910
+9,01,Innkeeper Regina,Villager,0.077037
+10,01,Farmer Jacob,Villager,0.187571
+11,01,Young Girl Liza,Villager,0.141972
+12,01,Young Man Joachim,Werewolf,0.719445
+13,01,Merchant Albin,Villager,0.032882
+14,01,Father Jimzon,Villager,0.275356
+15,01,Wounded Soldier Simon,Medium,0.289983
+16,01,Librarian Clara,Villager,0.315289
+17,02,Optimist Gerd,Villager,0.001000
+18,02,Merchant Albin,Hunter,0.187457
+19,02,Shepherd Katharina,Medium,0.274573
+20,02,Village Girl Pamela,Werewolf,0.702613
+21,02,Tailor Elna,Villager,0.124264
+22,02,Traveler Nicholas,Werewolf,0.999000
+23,02,Young Girl Liza,Villager,0.140443
+24,02,Librarian Clara,Villager,0.104511
+25,02,Boy Peter,Villager,0.229004
+26,02,Young Man Joachim,Werewolf,0.618165
+27,02,Wounded Soldier Simon,Villager,0.171405
+28,02,Innkeeper Regina,Villager,0.214088
+29,02,Sister Friedel,Madman,0.060521
+30,02,Mayor Valter,Villager,0.079294
+31,02,Father Jimzon,Seer,0.384690
+32,03,Optimist Gerd,Villager,0.001000
+33,03,Young Man Joachim,Seer,0.410807
+34,03,Young Girl Liza,Villager,0.189998
+35,03,Tailor Elna,Villager,0.159143
+36,03,Farmer Jacob,Werewolf,0.650198
+37,03,Librarian Clara,Villager,0.242917
+38,03,Boy Peter,Werewolf,0.999000
+39,03,Shepherd Katharina,Villager,0.111117
+40,03,Old Man Moritz,Villager,0.048931
+41,03,Village Girl Pamela,Medium,0.309336
+42,04,Optimist Gerd,Villager,0.001000
+43,04,Sister Friedel,Seer,0.358429
+44,04,Father Jimzon,Villager,0.178735
+45,04,Mayor Valter,Medium,0.289866
+46,04,Young Girl Liza,Werewolf,0.829055
+47,04,Young Man Joachim,Villager,0.121066
+48,04,Librarian Clara,Villager,0.047049
+49,04,Traveler Nicholas,Villager,0.080402
+50,04,Old Man Moritz,Madman,0.244051
+51,04,Outlaw Dieter,Villager,0.153291
+52,04,Baker Otto,Villager,0.260645
+53,04,Wounded Soldier Simon,Hunter,0.342924
+54,04,Village Girl Pamela,Werewolf,0.647775
+55,04,Innkeeper Regina,Werewolf,0.999000
+56,04,Farmer Jacob,Villager,0.105049
+57,05,Optimist Gerd,Villager,0.020679
+58,05,Mayor Valter,Seer,0.366915
+59,05,Baker Otto,Madman,0.188050
+60,05,Tailor Elna,Villager,0.001000
+61,05,Librarian Clara,Werewolf,0.999000
+62,05,Shepherd Katharina,Medium,0.390253
+63,05,Young Man Joachim,Villager,0.158663
+64,05,Father Jimzon,Werewolf,0.688611
+65,05,Merchant Albin,Villager,0.315966
+66,05,Young Girl Liza,Villager,0.049920
+67,05,Boy Peter,Hunter,0.252403
+68,06,Optimist Gerd,Villager,0.001000
+69,06,Young Girl Liza,Villager,0.085681
+70,06,Wounded Soldier Simon,Werewolf,0.887659
+71,06,Innkeeper Regina,Hunter,0.363446
+72,06,Father Jimzon,Werewolf,0.697263
+73,06,Boy Peter,Villager,0.063386
+74,06,Traveler Nicholas,Villager,0.133390
+75,06,Sister Friedel,Villager,0.038488
+76,06,Young Man Joachim,Medium,0.220524
+77,06,Old Man Moritz,Villager,0.196198
+78,06,Outlaw Dieter,Madman,0.337925
+79,06,Mayor Valter,Villager,0.156227
+80,06,Baker Otto,Werewolf,0.999000
+81,06,Tailor Elna,Villager,0.249663
+82,06,Woodcutter Thomas,Seer,0.524262
+83,06,Shepherd Katharina,Villager,0.282354
+84,07,Gerd,Madman,0.600000
+85,07,Nicholas,Werewolf,0.586667
+86,07,Katharina,Seer,0.573333
+87,07,Moritz,Villager,0.560000
+88,07,Peter,Medium,0.546667
+89,07,Otto,Villager,0.533333
+90,07,Jimzon,Villager,0.520000
+91,07,Liza,Villager,0.506667
+92,07,Regina,Hunter,0.493333
+93,07,Pamela,Villager,0.480000
+94,07,Albin,Villager,0.466667
+95,07,Friedel,Villager,0.453333
+96,07,Elna,Werewolf,0.440000
+97,07,Joachim,Villager,0.426667
+98,07,Valter,Werewolf,0.413333
+99,07,Thomas,Villager,0.400000
+100,08,Optimist Gerd,Villager,0.001000
+101,08,Merchant Albin,Villager,0.162544
+102,08,Father Jimzon,Werewolf,0.985180
+103,08,Boy Peter,Werewolf,0.999000
+104,08,Wounded Soldier Simon,Hunter,0.351180
+105,08,Baker Otto,Werewolf,0.690561
+106,08,Tailor Elna,Madman,0.366903
+107,08,Shepherd Katharina,Villager,0.060635
+108,08,Young Girl Liza,Villager,0.305598
+109,08,Outlaw Dieter,Villager,0.334980
+110,08,Sister Friedel,Villager,0.205580
+111,08,Farmer Jacob,Villager,0.238526
+112,08,Librarian Clara,Villager,0.131266
+113,08,Old Man Moritz,Medium,0.283169
+114,08,Innkeeper Regina,Seer,0.394985
+115,08,Mayor Valter,Villager,0.082233
+116,09,Gerd,Villager,0.600000
+117,09,KATHARINA,Seer,0.584615
+118,09,DIETER,Werewolf,0.569231
+119,09,SIMON,Villager,0.553846
+120,09,MORITZ,Werewolf,0.538462
+121,09,CLARA,Medium,0.523077
+122,09,ELNA,Villager,0.507692
+123,09,JOACHIM,Villager,0.492308
+124,09,FATHER_JIMZON,Villager,0.476923
+125,09,LIZA,Villager,0.461538
+126,09,NICHOLAS,Werewolf,0.446154
+127,09,PAMELA,Hunter,0.430769
+128,09,REGINA,Madman,0.415385
+129,09,ALBIN,Villager,0.400000
+130,10,Optimist Gerd,Villager,0.001000
+131,10,Young Man Joachim,Werewolf,0.642096
+132,10,Shepherd Katharina,Villager,0.041785
+133,10,Sister Friedel,Werewolf,0.999000
+134,10,Farmer Jacob,Seer,0.375089
+135,10,Boy Peter,Hunter,0.191813
+136,10,Old Man Moritz,Madman,0.254713
+137,10,Mayor Valter,Medium,0.294651
+138,10,Young Girl Liza,Villager,0.103691
+139,10,Innkeeper Regina,Villager,0.146741
+140,10,Tailor Elna,Villager,0.228589
+141,11,Gerd the Optimist,Hunter,0.398333
+142,11,Liza the Young Girl,Villager,0.385000
+143,11,Nicholas the Traveler,Villager,0.371667
+144,11,Dieter the Outlaw,Werewolf,0.358333
+145,11,Friedel the Sister,Villager,0.345000
+146,11,Father Jimzon,Werewolf,0.999000
+147,11,Mayor Valter,Werewolf,0.887324
+148,11,Joachim the Young Man,Villager,0.331667
+149,11,Otto the Baker,Villager,0.318333
+150,11,Elna the Tailor,Seer,0.305000
+151,11,Pamela the Village Girl,Villager,0.291667
+152,11,Jacob the Farmer,Madman,0.278333
+153,11,Simon the Wounded Soldier,Villager,0.265000
+154,11,Albin the Merchant,Villager,0.251667
+155,11,Katharina the Shepherd,Medium,0.238333
+156,11,Peter the Boy,Villager,0.225000
+157,12,Optimist Gerd,Villager,0.013351
+158,12,Shepherd Katharina,Villager,0.029781
+159,12,Librarian Clara,Werewolf,0.632843
+160,12,Boy Peter,Madman,0.289651
+161,12,Young Girl Liza,Villager,0.001000
+162,12,Village Girl Pamela,Villager,0.141807
+163,12,Innkeeper Regina,Villager,0.352114
+164,12,Sister Friedel,Seer,0.314209
+165,12,Traveler Nicholas,Villager,0.273493
+166,12,Merchant Albin,Villager,0.110228
+167,12,Young Man Joachim,Villager,0.082775
+168,12,Mayor Valter,Villager,0.225229
+169,12,Outlaw Dieter,Werewolf,0.934497
+170,12,Wounded Soldier Simon,Werewolf,0.999000
+171,12,Tailor Elna,Medium,0.189100
+172,12,Father Jimzon,Hunter,0.258675
+173,13,Optimist Gerd,Villager,0.001000
+174,13,Boy Peter,Madman,0.318214
+175,13,Farmer Jacob,Villager,0.117098
+176,13,Wounded Soldier Simon,Seer,0.424751
+177,13,Sister Friedel,Werewolf,0.708023
+178,13,Village Girl Pamela,Hunter,0.175320
+179,13,Young Man Joachim,Medium,0.246095
+180,13,Father Jimzon,Werewolf,0.999000
+181,13,Merchant Albin,Villager,0.144643
+182,13,Tailor Elna,Villager,0.028427
+183,13,Shepherd Katharina,Villager,0.049356
+184,13,Traveler Nicholas,Villager,0.274761
+185,14,Gerd,Villager,0.250831
+186,14,Valter,Medium,0.237497
+187,14,Father Jimzon,Werewolf,0.999000
+188,14,Clara,Werewolf,0.429778
+189,14,Joachim,Villager,0.305549
+190,14,Friedel,Villager,0.224164
+191,14,Pamela,Villager,0.210831
+192,14,Liza,Villager,0.197497
+193,14,Albin,Villager,0.184164
+194,14,Katharina,Madman,0.170831
+195,14,Peter,Villager,0.157497
+196,14,Nicholas,Hunter,0.144164
+197,14,Jacob,Werewolf,0.416444
+198,14,Simon,Villager,0.130831
+199,14,Otto,Villager,0.117497
+200,14,Elna,Seer,0.104164
+201,15,Optimist Gerd,Villager,0.001000
+202,15,Boy Peter,Villager,0.185900
+203,15,Tailor Elna,Werewolf,0.997322
+204,15,Librarian Clara,Villager,0.143816
+205,15,Young Girl Liza,Medium,0.268406
+206,15,Baker Otto,Villager,0.223491
+207,15,Traveler Nicholas,Seer,0.302216
+208,15,Wounded Soldier Simon,Villager,0.040772
+209,15,Woodcutter Thomas,Hunter,0.406134
+210,15,Old Man Moritz,Werewolf,0.950917
+211,15,Sister Friedel,Werewolf,0.705032
+212,15,Village Girl Pamela,Madman,0.326728
+213,15,Innkeeper Regina,Villager,0.100800
+214,16,Gerd,Villager,0.600000
+215,16,Joachim,Villager,0.584615
+216,16,Liza,Werewolf,0.569231
+217,16,Katharina,Madman,0.553846
+218,16,Pamela,Seer,0.538462
+219,16,Friedel,Villager,0.523077
+220,16,Peter,Villager,0.507692
+221,16,Valter,Werewolf,0.492308
+222,16,Clara,Villager,0.476923
+223,16,Albin,Villager,0.461538
+224,16,Nicholas,Hunter,0.446154
+225,16,Moritz,Medium,0.430769
+226,16,Regina,Villager,0.415385
+227,16,Dieter,Werewolf,0.400000
+228,17,Optimist Gerd,Villager,0.001000
+229,17,Young Girl Liza,Werewolf,0.853287
+230,17,Village Girl Pamela,Villager,0.186367
+231,17,Sister Friedel,Seer,0.418761
+232,17,Merchant Albin,Villager,0.096837
+233,17,Librarian Clara,Villager,0.228878
+234,17,Mayor Valter,Medium,0.206783
+235,17,Baker Otto,Hunter,0.362986
+236,17,Father Jimzon,Madman,0.258760
+237,17,Traveler Nicholas,Werewolf,0.749299
+238,17,Woodcutter Thomas,Villager,0.143946
+239,18,Optimist Gerd,Villager,0.001000
+240,18,Young Man Joachim,Villager,0.221697
+241,18,Young Girl Liza,Villager,0.023999
+242,18,Traveler Nicholas,Villager,0.122946
+243,18,Shepherd Katharina,Villager,0.068708
+244,18,Librarian Clara,Werewolf,0.640848
+245,18,Wounded Soldier Simon,Hunter,0.183700
+246,18,Outlaw Dieter,Villager,0.094372
+247,18,Baker Otto,Werewolf,0.999000
+248,18,Old Man Moritz,Medium,0.327575
+249,18,Sister Friedel,Madman,0.277415
+250,18,Boy Peter,Seer,0.309106
+251,18,Village Girl Pamela,Villager,0.201491
+252,18,Father Jimzon,Werewolf,0.582417
+253,18,Tailor Elna,Villager,0.142065
+254,19,Optimist Gerd,Villager,0.001000
+255,19,Village Girl Pamela,Villager,0.125221
+256,19,Mayor Valter,Medium,0.349323
+257,19,Tailor Elna,Hunter,0.310013
+258,19,Shepherd Katharina,Seer,0.475147
+259,19,Librarian Clara,Villager,0.214471
+260,19,Young Girl Liza,Villager,0.020099
+261,19,Old Man Moritz,Villager,0.413837
+262,19,Father Jimzon,Werewolf,0.993355
+263,19,Traveler Nicholas,Madman,0.272929
+264,19,Sister Friedel,Werewolf,0.716493
+265,20,Optimist Gerd,Villager,0.036779
+266,20,Sister Friedel,Villager,0.180321
+267,20,Shepherd Katharina,Werewolf,0.822481
+268,20,Young Man Joachim,Werewolf,0.751481
+269,20,Young Girl Liza,Hunter,0.314258
+270,20,Tailor Elna,Villager,0.001000
+271,20,Librarian Clara,Villager,0.018188
+272,20,Village Girl Pamela,Villager,0.100426
+273,20,Mayor Valter,Seer,0.541401
+274,20,Woodcutter Thomas,Villager,0.272434
+275,20,Baker Otto,Madman,0.675846
+276,20,Old Man Moritz,Medium,0.465372

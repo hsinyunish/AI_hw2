@@ -187,7 +187,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dataset-dir",
         type=Path,
-        default=Path("/tmp2/b12902005/AI/hw2/Werewolf_Prediction_Dataset"),
+        default=Path("./Werewolf_Prediction_Dataset"),
         help="Path to Werewolf_Prediction_Dataset",
     )
     parser.add_argument("--split", choices=["public", "private"], default="public")
