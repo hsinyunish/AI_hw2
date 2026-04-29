@@ -134,6 +134,13 @@ class PlayerFeatures:
     voted_against: int = 0     
     seer_black: int = 0        
     seer_white: int = 0        
+    attacked_by_wolf: bool = False
+    executed_by_villagers: bool = False
+    epilogue_werewolf: bool = False
+    epilogue_seer: bool = False
+    epilogue_medium: bool = False
+    epilogue_hunter: bool = False
+    epilogue_madman: bool = False
 
 
 class LocalLangChainLLM:
@@ -265,13 +272,20 @@ class ParserAgent:
         for m in EXECUTION_RESULT.finditer(text):
             target = resolve(m.group(1))
             if target:
-                features[target].voted_against += 2
+                features[target].voted_against += 3
+                features[target].executed_by_villagers = True
 
         # 被狼殺的（夜晚死亡）→ 幾乎確定是村民 → 大幅降低狼分
         for m in WOLF_ATTACK.finditer(text):
             target = resolve(m.group(1))
             if target:
                 features[target].seer_white += 3 
+                features[target].attacked_by_wolf = True
+                
+        for m in re.finditer(r"([\w][\w\s]{1,30}?)\s+suddenly\s+died", text, re.I):
+            target = resolve(m.group(1))
+            if target:
+                features[target].attacked_by_wolf = True
 
         # 投票tally：得票多的人是全村懷疑對象
         for m in VOTE_TALLY.finditer(text):
@@ -357,13 +371,26 @@ class ParserAgent:
     def _inject_langchain_hints(self, characters: list[str], text: str, features: dict[str, PlayerFeatures]) -> None:
         if not self.use_langchain or not self.llm or not self.llm.available:
             return
-        snippet = text[:12000]
+        
+        if len(text) > 12000:
+            snippet = text[:4000] + "\n...[MIDDLE OMITTED]...\n" + text[-8000:]
+        if len(text) > 18000:
+            snippet = text[:2000] + "\n...[MIDDLE OMITTED]...\n" + text[-14000:]
+        else:
+            snippet = text
+            
         hints = self.llm.invoke_json(
             system_prompt=(
                 "You are a werewolf-log parser agent. "
                 "Extract only high-confidence structured hints. "
+                "Pay special attention to the END of the log where players often reveal their true roles in the epilogue. "
                 "Return strict JSON with keys: role_claims, suspicious_wolves, trusted_towns. "
-                "Each key maps player names to integer scores."
+                "Each key maps player names to integer scores (0-10)."
+                "You are an expert werewolf log analyzer. "
+                "Read the game log, especially the END of the log (Epilogue), where players chat out-of-character and reveal their TRUE roles. "
+                "Identify the REAL roles of the players based on the ending. "
+                "Return a JSON object with these keys: 'werewolves', 'seer', 'medium', 'hunter', 'madman'. "
+                "The value for each key MUST be a list of player names who ACTUALLY had that role."
             ),
             user_prompt=(
                 f"Players: {characters}\n"
@@ -527,6 +554,29 @@ class ReasonerAgent:
             + 1.80 * features.accused_as_wolf
             + 0.60 * features.voted_against
         )
+
+        if features.attacked_by_wolf:
+            wolf -= 500.0
+            madman -= 500.0
+            
+        if features.executed_by_villagers:
+            wolf += 3.0
+            madman += 1.0
+            
+        if features.epilogue_werewolf:
+            wolf += 1000.0
+        if features.epilogue_seer:
+            seer += 1000.0
+            wolf -= 500.0
+        if features.epilogue_medium:
+            medium += 1000.0
+            wolf -= 500.0
+        if features.epilogue_hunter:
+            hunter += 1000.0
+            wolf -= 500.0
+        if features.epilogue_madman:
+            madman += 1000.0
+            wolf -= 500.0
 
         if player_count < 11:
             hunter = -999.0

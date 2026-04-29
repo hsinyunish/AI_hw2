@@ -54,7 +54,7 @@ MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 CMAKE_ARGS="-DGGML_CUDA=on -DCMAKE_CUDA_
 
 ```bash
 # 產生預測結果
-python main.py --split public --output public_predictions.csv
+CUDA_VISIBLE_DEVICES=2 python main.py --split public --output public_predictions.csv
 
 # 評估預測分數
 python eval_public.py --pred public_predictions.csv
@@ -65,7 +65,9 @@ python eval_public.py --pred public_predictions.csv
 
 ```bash
 # 產生最終繳交結果
-python main.py --split private --output private_predictions.csv
+CUDA_VISIBLE_DEVICES=2 python main.py --split private --output private_predictions.csv
+
+kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions.csv  -m "Public macro-F1      : 0.2314, Public average-prec. : 0.2438"
 
 echo "Submission written to private_predictions.csv"
 ```
