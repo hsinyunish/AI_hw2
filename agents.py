@@ -286,6 +286,26 @@ class ParserAgent:
                     return alias_map[key]
         return None
 
+    @staticmethod
+    def is_high_confidence_result(text: str, start: int, end: int) -> bool:
+        window = text[max(0, start - 45):min(len(text), end + 45)].lower()
+        prefix = text[max(0, start - 4):start]
+        if any(mark in prefix for mark in ("[", "【", "(", "（", "*")):
+            return True
+        return any(
+            cue in window
+            for cue in (
+                "result",
+                "correct",
+                "confirmed",
+                "seer",
+                "medium",
+                "divin",
+                "fortune",
+                "oracle",
+            )
+        )
+
     def parse_messages(self, text: str) -> list[Message]:
         lines = [line.rstrip() for line in text.splitlines()]
         messages: list[Message] = []
@@ -411,8 +431,9 @@ class ParserAgent:
                     target = resolve(raw_name)
                     if target and target != speaker:
                         features[target].seer_black += 1
-                        feat.reported_black_results += 1
-                        feat.reported_result_targets.append((target, "black"))
+                        if self.is_high_confidence_result(message.text, m.start(), m.end()):
+                            feat.reported_black_results += 1
+                            feat.reported_result_targets.append((target, "black"))
 
             for m in SEER_RESULT_WHITE.finditer(message.text):
                 raw_name = next((g for g in m.groups() if g), None)
@@ -420,8 +441,9 @@ class ParserAgent:
                     target = resolve(raw_name)
                     if target and target != speaker:
                         features[target].seer_white += 1
-                        feat.reported_white_results += 1
-                        feat.reported_result_targets.append((target, "white"))
+                        if self.is_high_confidence_result(message.text, m.start(), m.end()):
+                            feat.reported_white_results += 1
+                            feat.reported_result_targets.append((target, "white"))
 
             # 處理 *is human* / *is a werewolf* 格式
             for m in ASTERISK_RESULT.finditer(message.text):
@@ -442,15 +464,18 @@ class ParserAgent:
                 result_type = m.group(2).lower()
                 if not target or target == speaker:
                     continue
+                high_confidence = self.is_high_confidence_result(message.text, m.start(), m.end())
                 is_black = "black" in result_type or ("wolf" in result_type and "not" not in result_type)
                 if is_black:
                     features[target].seer_black += 1
-                    feat.reported_black_results += 1
-                    feat.reported_result_targets.append((target, "black"))
+                    if high_confidence:
+                        feat.reported_black_results += 1
+                        feat.reported_result_targets.append((target, "black"))
                 else:
                     features[target].seer_white += 1
-                    feat.reported_white_results += 1
-                    feat.reported_result_targets.append((target, "white"))
+                    if high_confidence:
+                        feat.reported_white_results += 1
+                        feat.reported_result_targets.append((target, "white"))
 
             for m in THIRD_PERSON_CLAIM.finditer(message.text):
                 target = resolve(m.group(1))
@@ -601,9 +626,9 @@ class ReasonerAgent:
         seer_white = features.seer_white
 
         seer = (
-            4.5 * claims["Seer"]
+            6.0 * claims["Seer"]
             - 1.2 * neg["Seer"]
-            + 1.35 * (features.reported_black_results + features.reported_white_results)
+            + 1.75 * (features.reported_black_results + features.reported_white_results)
             + 0.55 * kw["seer_terms"]
             + 0.18 * kw["alignment_terms"]
             + 0.08 * kw["vote_terms"]
@@ -612,9 +637,9 @@ class ReasonerAgent:
             + 0.30 * seer_white
         )
         medium = (
-            4.0 * claims["Medium"]
+            5.6 * claims["Medium"]
             - 1.0 * neg["Medium"]
-            + 2.20 * features.medium_result_reports
+            + 2.65 * features.medium_result_reports
             + 0.20 * (features.reported_black_results + features.reported_white_results)
             + 0.65 * kw["medium_terms"]
             + 0.14 * kw["vote_terms"]
@@ -624,7 +649,7 @@ class ReasonerAgent:
             + 0.30 * seer_white
         )
         hunter = (
-            3.8 * claims["Hunter"]
+            5.4 * claims["Hunter"]
             + 0.85 * kw["hunter_terms"]
             + 0.10 * kw["vote_terms"]
             + 0.10 * active
@@ -661,6 +686,12 @@ class ReasonerAgent:
         if features.attacked_by_wolf:
             wolf -= 500.0
             madman -= 500.0
+            if claims["Seer"] > 0:
+                seer += 4.0
+            if claims["Medium"] > 0 or features.medium_result_reports > 0:
+                medium += 3.5
+            if claims["Hunter"] > 0:
+                hunter += 2.0
             
         if features.executed_by_villagers:
             wolf += 3.0
@@ -793,9 +824,23 @@ class SolverAgent:
             normalized[name] = min(max(blended, 0.001), 0.999)
         return normalized
 
+    def adjust_role_scores(self, scores: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+        adjusted = {name: dict(role_scores) for name, role_scores in scores.items()}
+        for name, role_scores in adjusted.items():
+            # Gerd is the fixed opening victim in these games, not a real hidden role.
+            if "gerd" in name.casefold():
+                for role in ("Seer", "Medium", "Hunter", "Madman", "Werewolf"):
+                    role_scores[role] -= 250.0
+                role_scores["Villager"] += 250.0
+
+            wolf_pressure = max(role_scores["Werewolf"], 0.0)
+            for role in ("Seer", "Medium", "Hunter", "Madman"):
+                role_scores[role] -= 0.40 * wolf_pressure
+        return adjusted
+
     def run(self, scores: dict[str, dict[str, float]], player_count: int) -> tuple[dict[str, str], dict[str, float]]:
         limits = self.village_role_limits(player_count)
-        assignment = self.optimal_assign(scores, limits)
+        assignment = self.optimal_assign(self.adjust_role_scores(scores), limits)
         wolf_scores = self.normalize_wolf_scores(
             {name: scores[name]["Werewolf"] for name in scores},
             limits["Werewolf"],
