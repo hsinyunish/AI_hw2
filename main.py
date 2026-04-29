@@ -143,11 +143,15 @@ def run_split(dataset_dir: Path, split: str, output_path: Path, evaluate_public:
     for row in input_rows:
         grouped[row["index"]].append(row)
 
-    llm = LocalLangChainLLM(
-        model_path=os.getenv("WEREWOLF_MODEL_PATH"),
-        n_gpu_layers=int(os.getenv("WEREWOLF_N_GPU_LAYERS", "0")),
-    )
     use_langchain = os.getenv("WEREWOLF_USE_LANGCHAIN", "0") == "1"
+    llm = (
+        LocalLangChainLLM(
+            model_path=os.getenv("WEREWOLF_MODEL_PATH"),
+            n_gpu_layers=int(os.getenv("WEREWOLF_N_GPU_LAYERS", "0")),
+        )
+        if use_langchain
+        else None
+    )
 
     parser_agent = ParserAgent(llm=llm, use_langchain=use_langchain)
     reasoner_agent = ReasonerAgent(llm=llm, use_langchain=use_langchain)
@@ -172,7 +176,7 @@ def run_split(dataset_dir: Path, split: str, output_path: Path, evaluate_public:
         "Agents used: "
         f"{parser_agent.name}, {reasoner_agent.name}, {solver_agent.name}"
     )
-    print(f"LangChain enabled: {use_langchain and llm.available}")
+    print(f"LangChain enabled: {bool(use_langchain and llm and llm.available)}")
 
     if evaluate_public:
         gt_path = split_dir / "roles_with_gt.csv"

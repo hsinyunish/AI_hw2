@@ -729,6 +729,17 @@ class ReasonerAgent:
             - 0.80 * features.accused_as_wolf
         )
 
+        wolf_rank = (
+            0.98 * features.accused_as_wolf
+            + 1.48 * features.voted_against
+            + 0.40 * features.seer_black
+            - 3.56 * features.seer_white
+            + 7.80 * int(features.executed_by_villagers)
+            - 38.50 * int(features.attacked_by_wolf)
+            - 0.40 * sum(claims[role] for role in ("Seer", "Medium", "Hunter", "Madman"))
+            + 0.06 * kw["wolf_terms"]
+        )
+
         return {
             "Seer": seer,
             "Medium": medium,
@@ -736,6 +747,7 @@ class ReasonerAgent:
             "Madman": madman,
             "Werewolf": wolf,
             "Villager": villager,
+            "_WolfRank": wolf_rank,
         }
 
     def run(self, feature_map: dict[str, PlayerFeatures], player_count: int) -> dict[str, dict[str, float]]:
@@ -808,21 +820,12 @@ class SolverAgent:
         return dp[(1 << len(names)) - 1][1]
 
     def normalize_wolf_scores(self, raw_scores: dict[str, float], wolf_slots: int) -> dict[str, float]:
-        ordered = sorted(raw_scores, key=raw_scores.get, reverse=True)
-        score_values = list(raw_scores.values())
-        min_score = min(score_values)
-        max_score = max(score_values)
-        normalized = {}
-        total = max(len(ordered) - 1, 1)
-        rank_map = {name: idx for idx, name in enumerate(ordered)}
-        threshold = raw_scores[ordered[min(max(wolf_slots - 1, 0), len(ordered) - 1)]]
-        for name, score in raw_scores.items():
-            score_norm = 0.5 if max_score == min_score else (score - min_score) / (max_score - min_score)
-            rank_norm = 1.0 - (rank_map[name] / total)
-            slot_norm = self.logistic((score - threshold) / 1.5)
-            blended = 0.45 * slot_norm + 0.35 * score_norm + 0.20 * rank_norm
-            normalized[name] = min(max(blended, 0.001), 0.999)
-        return normalized
+        # Average precision is computed across all rows, so keep one global scale
+        # instead of re-normalizing independently inside each game.
+        return {
+            name: min(max(self.logistic(score / 8.0), 0.001), 0.999)
+            for name, score in raw_scores.items()
+        }
 
     def adjust_role_scores(self, scores: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
         adjusted = {name: dict(role_scores) for name, role_scores in scores.items()}
@@ -842,7 +845,7 @@ class SolverAgent:
         limits = self.village_role_limits(player_count)
         assignment = self.optimal_assign(self.adjust_role_scores(scores), limits)
         wolf_scores = self.normalize_wolf_scores(
-            {name: scores[name]["Werewolf"] for name in scores},
+            {name: scores[name].get("_WolfRank", scores[name]["Werewolf"]) for name in scores},
             limits["Werewolf"],
         )
         return assignment, wolf_scores
