@@ -4,7 +4,7 @@ import json
 import math
 import os
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -17,6 +17,28 @@ except ImportError:  # pragma: no cover - fallback for environments without Lang
 
 
 ROLE_ORDER = ["Seer", "Medium", "Hunter", "Madman", "Werewolf", "Villager"]
+TITLE_ALIASES = {
+    "Optimist Gerd": ["optimist", "gerd"],
+    "Boy Peter": ["boy", "peter", "pet", "peta", "petachan"],
+    "Village Girl Pamela": ["village girl", "pamela", "pam", "pamu", "pam-nee", "pamela-nee"],
+    "Shepherd Katharina": ["shepherd", "katharina", "sheep", "wool"],
+    "Outlaw Dieter": ["outlaw", "dieter"],
+    "Baker Otto": ["baker", "otto"],
+    "Traveler Nicholas": ["traveler", "nicholas", "nico", "nico-nii"],
+    "Sister Friedel": ["sister", "friedel", "nun"],
+    "Innkeeper Regina": ["innkeeper", "regina", "inn", "host"],
+    "Farmer Jacob": ["farmer", "farm", "jacob"],
+    "Young Girl Liza": ["young girl", "liza", "lina", "liza-chan", "lina-chan"],
+    "Young Man Joachim": ["young man", "joachim", "joah", "jo-nee", "year"],
+    "Merchant Albin": ["merchant", "albin", "shop"],
+    "Father Jimzon": ["father", "jimzon", "god", "priest"],
+    "Wounded Soldier Simon": ["wounded soldier", "soldier", "simon"],
+    "Librarian Clara": ["librarian", "clara", "book", "lara"],
+    "Old Man Moritz": ["old man", "moritz", "old", "moriji"],
+    "Mayor Valter": ["mayor", "valter"],
+    "Tailor Elna": ["tailor", "elna", "cloth", "el-nee"],
+    "Woodcutter Thomas": ["woodcutter", "thomas", "wood"],
+}
 CLAIM_PATTERNS = {
     "Seer": [
         re.compile(r"\bseer claim\b", re.I),
@@ -115,6 +137,22 @@ VOTE_TALLY = re.compile(
     r"([\w][\w\s]{1,30}?):\s+(\d+)\s+vote",
     re.I,
 )
+RESULT_REPORT = re.compile(
+    r"[\[【(（]?\*{0,2}\s*([A-Za-z][A-Za-z\s-]{1,35}?)(?:-san|-chan|-kun|-nee|sama)?\s+"
+    r"(?:is|was|isn['’]t|is not)\s+(?:a\s+)?"
+    r"(human|white|black|werewolf|wolf|not\s+a\s+werewolf|not\s+the\s+werewolf)\b",
+    re.I,
+)
+THIRD_PERSON_CLAIM = re.compile(
+    r"([A-Za-z][A-Za-z\s-]{1,35}?)(?:-san|-chan|-kun|-nee|sama)?['’]s\s+"
+    r"(seer|medium|hunter|madman)\s+(?:claim|co)\b",
+    re.I,
+)
+IS_ROLE_CLAIM = re.compile(
+    r"([A-Za-z][A-Za-z\s-]{1,35}?)(?:-san|-chan|-kun|-nee|sama)?\s+"
+    r"(?:is|was)\s+(?:the\s+)?(seer|medium|hunter|madman)\b",
+    re.I,
+)
 
 @dataclass
 class Message:
@@ -134,6 +172,10 @@ class PlayerFeatures:
     voted_against: int = 0     
     seer_black: int = 0        
     seer_white: int = 0        
+    reported_black_results: int = 0
+    reported_white_results: int = 0
+    reported_result_targets: list[tuple[str, str]] = field(default_factory=list)
+    medium_result_reports: int = 0
     attacked_by_wolf: bool = False
     executed_by_villagers: bool = False
     epilogue_werewolf: bool = False
@@ -205,7 +247,44 @@ class ParserAgent:
 
     @staticmethod
     def normalize_name(name: str) -> str:
-        return re.sub(r"\s+", " ", name.strip()).casefold()
+        cleaned = re.sub(r"[\[\]【】()（）*.,:;!?\"'’]", " ", name.strip())
+        cleaned = re.sub(r"\b(?:san|chan|kun|sama|nee|nii)\b", " ", cleaned, flags=re.I)
+        return re.sub(r"\s+", " ", cleaned).strip().casefold()
+
+    def build_alias_map(self, characters: Iterable[str]) -> dict[str, str]:
+        candidates: dict[str, list[str]] = defaultdict(list)
+        for name in characters:
+            aliases = {name}
+            parts = name.split()
+            aliases.update(parts)
+            if len(parts) >= 2:
+                aliases.add(" ".join(parts[:-1]))
+                aliases.add(parts[-1])
+            aliases.update(TITLE_ALIASES.get(name, []))
+            for alias in aliases:
+                normalized = self.normalize_name(alias)
+                if normalized:
+                    candidates[normalized].append(name)
+
+        alias_map: dict[str, str] = {}
+        for alias, names in candidates.items():
+            unique = sorted(set(names))
+            if len(unique) == 1:
+                alias_map[alias] = unique[0]
+        return alias_map
+
+    def resolve_name(self, raw: str, alias_map: dict[str, str]) -> str | None:
+        cleaned = raw.strip()
+        normalized = self.normalize_name(cleaned)
+        if normalized in alias_map:
+            return alias_map[normalized]
+        tokens = normalized.split()
+        for width in range(min(4, len(tokens)), 0, -1):
+            for start in range(0, len(tokens) - width + 1):
+                key = " ".join(tokens[start:start + width])
+                if key in alias_map:
+                    return alias_map[key]
+        return None
 
     def parse_messages(self, text: str) -> list[Message]:
         lines = [line.rstrip() for line in text.splitlines()]
@@ -253,43 +332,30 @@ class ParserAgent:
 
     def extract_game_events(self, text: str, features: dict[str, PlayerFeatures]) -> None:
         """從遊戲記錄裡抽取結構性事件：投票結果、死亡順序"""
-        normalized_to_name = {
-            self.normalize_name(name): name for name in features
-        }
-
-        def resolve(raw: str) -> str | None:
-            cleaned = raw.strip()
-            candidate = normalized_to_name.get(self.normalize_name(cleaned))
-            if candidate:
-                return candidate
-            for token in reversed(cleaned.split()):
-                m = normalized_to_name.get(self.normalize_name(token))
-                if m:
-                    return m
-            return None
+        alias_map = self.build_alias_map(features)
 
         # 被執行者（村民投票處決的）→ 稍微提高狼分
         for m in EXECUTION_RESULT.finditer(text):
-            target = resolve(m.group(1))
+            target = self.resolve_name(m.group(1), alias_map)
             if target:
                 features[target].voted_against += 3
                 features[target].executed_by_villagers = True
 
         # 被狼殺的（夜晚死亡）→ 幾乎確定是村民 → 大幅降低狼分
         for m in WOLF_ATTACK.finditer(text):
-            target = resolve(m.group(1))
+            target = self.resolve_name(m.group(1), alias_map)
             if target:
                 features[target].seer_white += 3 
                 features[target].attacked_by_wolf = True
                 
         for m in re.finditer(r"([\w][\w\s]{1,30}?)\s+suddenly\s+died", text, re.I):
-            target = resolve(m.group(1))
+            target = self.resolve_name(m.group(1), alias_map)
             if target:
                 features[target].attacked_by_wolf = True
 
         # 投票tally：得票多的人是全村懷疑對象
         for m in VOTE_TALLY.finditer(text):
-            target = resolve(m.group(1))
+            target = self.resolve_name(m.group(1), alias_map)
             try:
                 votes = int(m.group(2))
                 if target and votes >= 5: 
@@ -297,24 +363,21 @@ class ParserAgent:
             except ValueError:
                 pass
 
+        executed = {name for name, feat in features.items() if feat.executed_by_villagers}
+        for feat in features.values():
+            feat.medium_result_reports = sum(
+                1 for target, _ in feat.reported_result_targets if target in executed
+            )
+
     def build_feature_map(self, characters: Iterable[str], messages: list[Message]) -> dict[str, PlayerFeatures]:
-        normalized_to_name = {self.normalize_name(name): name for name in characters}
+        alias_map = self.build_alias_map(characters)
         features = {name: PlayerFeatures(character=name) for name in characters}
 
         def resolve(raw: str) -> str | None:
-            cleaned = raw.strip()
-            candidate = normalized_to_name.get(self.normalize_name(cleaned))
-            if candidate:
-                return candidate
-            tokens = cleaned.split()
-            for token in reversed(tokens):
-                match = normalized_to_name.get(self.normalize_name(token))
-                if match:
-                    return match
-            return None
+            return self.resolve_name(raw, alias_map)
 
         for message in messages:
-            speaker = normalized_to_name.get(self.normalize_name(message.speaker))
+            speaker = resolve(message.speaker)
             if speaker is None:
                 continue
             feat = features[speaker]
@@ -348,6 +411,8 @@ class ParserAgent:
                     target = resolve(raw_name)
                     if target and target != speaker:
                         features[target].seer_black += 1
+                        feat.reported_black_results += 1
+                        feat.reported_result_targets.append((target, "black"))
 
             for m in SEER_RESULT_WHITE.finditer(message.text):
                 raw_name = next((g for g in m.groups() if g), None)
@@ -355,6 +420,8 @@ class ParserAgent:
                     target = resolve(raw_name)
                     if target and target != speaker:
                         features[target].seer_white += 1
+                        feat.reported_white_results += 1
+                        feat.reported_result_targets.append((target, "white"))
 
             # 處理 *is human* / *is a werewolf* 格式
             for m in ASTERISK_RESULT.finditer(message.text):
@@ -363,8 +430,40 @@ class ParserAgent:
                 if target and target != speaker:
                     if "wolf" in result_type or "werewolf" in result_type:
                         features[target].seer_black += 1
+                        feat.reported_black_results += 1
+                        feat.reported_result_targets.append((target, "black"))
                     else:
                         features[target].seer_white += 1
+                        feat.reported_white_results += 1
+                        feat.reported_result_targets.append((target, "white"))
+
+            for m in RESULT_REPORT.finditer(message.text):
+                target = resolve(m.group(1))
+                result_type = m.group(2).lower()
+                if not target or target == speaker:
+                    continue
+                is_black = "black" in result_type or ("wolf" in result_type and "not" not in result_type)
+                if is_black:
+                    features[target].seer_black += 1
+                    feat.reported_black_results += 1
+                    feat.reported_result_targets.append((target, "black"))
+                else:
+                    features[target].seer_white += 1
+                    feat.reported_white_results += 1
+                    feat.reported_result_targets.append((target, "white"))
+
+            for m in THIRD_PERSON_CLAIM.finditer(message.text):
+                target = resolve(m.group(1))
+                role = m.group(2).title()
+                if target and role in ROLE_ORDER:
+                    features[target].claim_counts[role] += 2
+
+            for m in IS_ROLE_CLAIM.finditer(message.text):
+                target = resolve(m.group(1))
+                role = m.group(2).title()
+                window = message.text[max(0, m.start() - 20):m.end() + 20].lower()
+                if target and role in ROLE_ORDER and "not" not in window and "if " not in window:
+                    features[target].claim_counts[role] += 1
 
         return features
 
@@ -504,6 +603,7 @@ class ReasonerAgent:
         seer = (
             4.5 * claims["Seer"]
             - 1.2 * neg["Seer"]
+            + 1.35 * (features.reported_black_results + features.reported_white_results)
             + 0.55 * kw["seer_terms"]
             + 0.18 * kw["alignment_terms"]
             + 0.08 * kw["vote_terms"]
@@ -514,6 +614,8 @@ class ReasonerAgent:
         medium = (
             4.0 * claims["Medium"]
             - 1.0 * neg["Medium"]
+            + 2.20 * features.medium_result_reports
+            + 0.20 * (features.reported_black_results + features.reported_white_results)
             + 0.65 * kw["medium_terms"]
             + 0.14 * kw["vote_terms"]
             + 0.08 * kw["alignment_terms"]
@@ -546,6 +648,7 @@ class ReasonerAgent:
             + 0.40 * claims["Medium"]
             + 0.35 * claims["Hunter"]
             + 1.25 * claims["Madman"]
+            + 0.30 * features.reported_black_results
             - 0.55 * neg["Seer"]
             - 0.55 * neg["Medium"]
             + 0.06 * active
@@ -646,6 +749,33 @@ class SolverAgent:
             assignment[name] = "Villager"
         return assignment
 
+    def optimal_assign(self, scores: dict[str, dict[str, float]], limits: Counter) -> dict[str, str]:
+        names = list(scores)
+        slots: list[str] = []
+        for role in ["Werewolf", "Seer", "Medium", "Hunter", "Madman", "Villager"]:
+            slots.extend([role] * limits.get(role, 0))
+        if len(slots) != len(names) or len(names) > 20:
+            return self.greedy_assign(scores, limits)
+
+        # Bitmask DP gives a globally best constrained assignment for these small villages.
+        dp: dict[int, tuple[float, dict[str, str]]] = {0: (0.0, {})}
+        for role in slots:
+            next_dp: dict[int, tuple[float, dict[str, str]]] = {}
+            for mask, (total, partial) in dp.items():
+                for idx, name in enumerate(names):
+                    bit = 1 << idx
+                    if mask & bit:
+                        continue
+                    new_mask = mask | bit
+                    new_total = total + scores[name][role]
+                    old = next_dp.get(new_mask)
+                    if old is None or new_total > old[0]:
+                        new_partial = partial.copy()
+                        new_partial[name] = role
+                        next_dp[new_mask] = (new_total, new_partial)
+            dp = next_dp
+        return dp[(1 << len(names)) - 1][1]
+
     def normalize_wolf_scores(self, raw_scores: dict[str, float], wolf_slots: int) -> dict[str, float]:
         ordered = sorted(raw_scores, key=raw_scores.get, reverse=True)
         score_values = list(raw_scores.values())
@@ -665,7 +795,7 @@ class SolverAgent:
 
     def run(self, scores: dict[str, dict[str, float]], player_count: int) -> tuple[dict[str, str], dict[str, float]]:
         limits = self.village_role_limits(player_count)
-        assignment = self.greedy_assign(scores, limits)
+        assignment = self.optimal_assign(scores, limits)
         wolf_scores = self.normalize_wolf_scores(
             {name: scores[name]["Werewolf"] for name in scores},
             limits["Werewolf"],

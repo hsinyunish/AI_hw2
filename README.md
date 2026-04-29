@@ -67,7 +67,7 @@ python eval_public.py --pred public_predictions.csv
 # 產生最終繳交結果
 CUDA_VISIBLE_DEVICES=2 python main.py --split private --output private_predictions.csv
 
-kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions.csv  -m "Public macro-F1      : 0.2314, Public average-prec. : 0.2438"
+kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions.csv  -m "Public macro-F1: 0.2483, Public average-prec. : 0.2952"
 
 echo "Submission written to private_predictions.csv"
 ```
