@@ -108,22 +108,37 @@ def predict_game(
     reasoner_agent: ReasonerAgent,
     solver_agent: SolverAgent,
 ) -> list[dict[str, str]]:
-    characters = [row["character"] for row in rows]
     text = txt_path.read_text(encoding="utf-8")
+    query_characters = [row["character"] for row in rows]
+    canonical_query_characters = [
+        parser_agent.canonicalize_character(name) for name in query_characters
+    ]
+    observed_characters = parser_agent.extract_characters(text)
+    if len(query_characters) < 10 and len(observed_characters) > len(query_characters):
+        characters = parser_agent.extract_characters(text, canonical_query_characters)
+    else:
+        characters = canonical_query_characters
     feature_map = parser_agent.run(characters, text)
     scores = reasoner_agent.run(feature_map, len(characters))
     assignment, wolf_scores = solver_agent.run(scores, len(characters))
+    alias_map = parser_agent.build_alias_map(feature_map)
 
     output = []
     for row in rows:
         name = row["character"]
+        canonical_name = parser_agent.canonicalize_character(name)
+        resolved_name = (
+            parser_agent.resolve_name(canonical_name, alias_map)
+            or parser_agent.resolve_name(name, alias_map)
+            or canonical_name
+        )
         output.append(
             {
                 "id": row["id"],
                 "index": row["index"],
                 "character": name,
-                "role": assignment[name],
-                "wolf_score": f"{wolf_scores[name]:.6f}",
+                "role": assignment[resolved_name],
+                "wolf_score": f"{wolf_scores[resolved_name]:.6f}",
             }
         )
     return output
