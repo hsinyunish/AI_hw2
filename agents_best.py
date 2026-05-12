@@ -39,6 +39,28 @@ TITLE_ALIASES = {
     "Tailor Elna": ["tailor", "elna", "cloth", "el-nee"],
     "Woodcutter Thomas": ["woodcutter", "thomas", "wood"],
 }
+TITLE_TO_CANONICAL_PREFIX = {
+    "optimist": "Optimist",
+    "boy": "Boy",
+    "village girl": "Village Girl",
+    "shepherd": "Shepherd",
+    "outlaw": "Outlaw",
+    "baker": "Baker",
+    "traveler": "Traveler",
+    "sister": "Sister",
+    "innkeeper": "Innkeeper",
+    "farmer": "Farmer",
+    "young girl": "Young Girl",
+    "young man": "Young Man",
+    "merchant": "Merchant",
+    "father": "Father",
+    "wounded soldier": "Wounded Soldier",
+    "librarian": "Librarian",
+    "old man": "Old Man",
+    "mayor": "Mayor",
+    "tailor": "Tailor",
+    "woodcutter": "Woodcutter",
+}
 CLAIM_PATTERNS = {
     "Seer": [
         re.compile(r"\bseer claim\b", re.I),
@@ -251,10 +273,25 @@ class ParserAgent:
         cleaned = re.sub(r"\b(?:san|chan|kun|sama|nee|nii)\b", " ", cleaned, flags=re.I)
         return re.sub(r"\s+", " ", cleaned).strip().casefold()
 
+    @staticmethod
+    def canonicalize_character(name: str) -> str:
+        cleaned = re.sub(r"\s+", " ", name.strip())
+        match = re.match(r"^(.+?)\s+the\s+(.+)$", cleaned, re.I)
+        if match:
+            given = match.group(1).strip()
+            title = match.group(2).strip().casefold()
+            prefix = TITLE_TO_CANONICAL_PREFIX.get(title)
+            if prefix:
+                return f"{prefix} {given}"
+        return cleaned
+
     def build_alias_map(self, characters: Iterable[str]) -> dict[str, str]:
         candidates: dict[str, list[str]] = defaultdict(list)
-        for name in characters:
+        for raw_name in characters:
+            name = self.canonicalize_character(raw_name)
             aliases = {name}
+            if name != raw_name:
+                aliases.add(raw_name)
             parts = name.split()
             aliases.update(parts)
             if len(parts) >= 2:
@@ -272,6 +309,23 @@ class ParserAgent:
             if len(unique) == 1:
                 alias_map[alias] = unique[0]
         return alias_map
+
+    def extract_characters(self, text: str, seed_characters: Iterable[str] = ()) -> list[str]:
+        seen: set[str] = set()
+        characters: list[str] = []
+        for name in seed_characters:
+            canonical = self.canonicalize_character(name)
+            key = self.normalize_name(canonical)
+            if key and key not in seen:
+                seen.add(key)
+                characters.append(canonical)
+        for message in self.parse_messages(text):
+            canonical = self.canonicalize_character(message.speaker)
+            key = self.normalize_name(canonical)
+            if key and key not in seen:
+                seen.add(key)
+                characters.append(canonical)
+        return characters
 
     def resolve_name(self, raw: str, alias_map: dict[str, str]) -> str | None:
         cleaned = raw.strip()
@@ -390,8 +444,16 @@ class ParserAgent:
             )
 
     def build_feature_map(self, characters: Iterable[str], messages: list[Message]) -> dict[str, PlayerFeatures]:
-        alias_map = self.build_alias_map(characters)
-        features = {name: PlayerFeatures(character=name) for name in characters}
+        character_list = []
+        seen: set[str] = set()
+        for raw_name in characters:
+            name = self.canonicalize_character(raw_name)
+            key = self.normalize_name(name)
+            if key and key not in seen:
+                seen.add(key)
+                character_list.append(name)
+        alias_map = self.build_alias_map(character_list)
+        features = {name: PlayerFeatures(character=name) for name in character_list}
 
         def resolve(raw: str) -> str | None:
             return self.resolve_name(raw, alias_map)
@@ -555,7 +617,7 @@ class ParserAgent:
                         pass
 
     def run(self, characters: Iterable[str], text: str) -> dict[str, PlayerFeatures]:
-        character_list = list(characters)
+        character_list = self.extract_characters("", characters)
         messages = self.parse_messages(text)
         features = self.build_feature_map(character_list, messages)
         # 呼叫新加入的 extract_game_events 提取系統死亡與投票結果
@@ -730,14 +792,14 @@ class ReasonerAgent:
         )
 
         wolf_rank = (
-            0.98 * features.accused_as_wolf
-            + 1.48 * features.voted_against
-            + 0.40 * features.seer_black
-            - 3.56 * features.seer_white
-            + 7.80 * int(features.executed_by_villagers)
-            - 38.50 * int(features.attacked_by_wolf)
-            - 0.40 * sum(claims[role] for role in ("Seer", "Medium", "Hunter", "Madman"))
-            + 0.06 * kw["wolf_terms"]
+            1.00 * features.accused_as_wolf
+            + 1.20 * features.voted_against
+            + 0.25 * features.seer_black
+            - 3.00 * features.seer_white
+            + 10.00 * int(features.executed_by_villagers)
+            - 45.00 * int(features.attacked_by_wolf)
+            - 0.50 * sum(claims[role] for role in ("Seer", "Medium", "Hunter", "Madman"))
+            + 0.05 * kw["wolf_terms"]
         )
 
         return {
