@@ -64,20 +64,31 @@ TITLE_TO_CANONICAL_PREFIX = {
 CLAIM_PATTERNS = {
     "Seer": [
         re.compile(r"\bseer claim\b", re.I),
+        re.compile(r"\bseer\s+co\b", re.I),
+        re.compile(r"\bco(?:'d|ed)?\s+as\s+(?:the\s+)?seer\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+the\s+seer\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+seer\b", re.I),
     ],
     "Medium": [
         re.compile(r"\bmedium claim\b", re.I),
+        re.compile(r"\bmedium\s+co\b", re.I),
+        re.compile(r"\bco(?:'d|ed)?\s+as\s+(?:the\s+)?medium\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+the\s+medium\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+medium\b", re.I),
     ],
     "Hunter": [
         re.compile(r"\bhunter claim\b", re.I),
+        re.compile(r"\bhunter\s+co\b", re.I),
+        re.compile(r"\bhunter\s+here\b", re.I),
+        re.compile(r"\bco(?:'d|ed)?\s+as\s+(?:the\s+)?hunter\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+the\s+hunter\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+hunter\b", re.I),
     ],
     "Madman": [
+        re.compile(r"\bmadman claim\b", re.I),
+        re.compile(r"\bmadman\s+co\b", re.I),
+        re.compile(r"\bcrazy\s+co\b", re.I),
+        re.compile(r"\bco(?:'d|ed)?\s+as\s+(?:the\s+)?madman\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+the\s+madman\b", re.I),
         re.compile(r"\bi(?:'m| am)?\s+madman\b", re.I),
     ],
@@ -85,6 +96,8 @@ CLAIM_PATTERNS = {
 NEGATED_ROLE_PATTERNS = {
     "Seer": re.compile(r"\bnot\s+seer\b", re.I),
     "Medium": re.compile(r"\bnot\s+medium\b", re.I),
+    "Hunter": re.compile(r"\bnot\s+hunter\b", re.I),
+    "Madman": re.compile(r"\bnot\s+madman\b", re.I),
 }
 KEYWORDS = {
     "seer_terms": re.compile(r"\bseer|divin|divine|oracle|black result|white result|panda\b", re.I),
@@ -97,26 +110,31 @@ KEYWORDS = {
 SPEAKER_HEADER = re.compile(r"^\d+\.$")
 
 # 預言家查驗結果 - 黑（狼）
+NAME_SPAN = r"([A-Za-z][A-Za-z _-]{1,35}?)"
+
+# Keep name captures on a single line.  Using \s inside these spans lets the
+# regex drift across bulletin-board line breaks and attach unrelated names to
+# later system events.
 SEER_RESULT_BLACK = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+(?:is|was)\s+(?:a\s+)?(?:werewolf|wolf|lw\b|black)\b"
-    r"|"
-    r"\bblack\b.{0,20}?\b([\w][\w\s]{1,30}?)\b"
-    r"|"
-    r"([\w][\w\s]{1,30}?)\s+\*is\s+(?:a\s+)?(?:werewolf|wolf)\*",
+    NAME_SPAN + r"\s+(?:is|was)\s+(?:a\s+)?(?:werewolf|wolf|lw\b|black)\b"
+    + r"|"
+    + r"\bblack\b.{0,20}?\b" + NAME_SPAN + r"\b"
+    + r"|"
+    + NAME_SPAN + r"\s+\*is\s+(?:a\s+)?(?:werewolf|wolf)\*",
     re.I,
 )
 
 # 預言家查驗結果 - 白（村）
 SEER_RESULT_WHITE = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+\*is\s+human\*"
-    r"|"
-    r"([\w][\w\s]{1,30}?)\s+(?:is|was)\s+(?:a\s+)?(?:human|villager|white|town)\b",
+    NAME_SPAN + r"\s+\*is\s+human\*"
+    + r"|"
+    + NAME_SPAN + r"\s+(?:is|was)\s+(?:a\s+)?(?:human|villager|white|town)\b",
     re.I,
 )
 
 # 被他人指控為狼
 ACCUSE_PATTERN = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+(?:is|seems?|looks?|sounds?|must\s+be|could\s+be|might\s+be)\s+"
+    NAME_SPAN + r"\s+(?:is|seems?|looks?|sounds?|must\s+be|could\s+be|might\s+be)\s+"
     r"(?:a\s+)?(?:wolf|werewolf|lw\b|black|suspicious|the\s+wolf)",
     re.I,
 )
@@ -124,7 +142,7 @@ ACCUSE_PATTERN = re.compile(
 # 投票指向
 VOTE_PATTERN = re.compile(
     r"(?:vote|execute|lynch|target|attack|kill)\s+(?:for\s+|on\s+|to\s+)?"
-    r"([\w][\w\s]{1,30}?)(?:\s*[,.\n]|$)",
+    + NAME_SPAN + r"(?:\s*[,.\n]|$)",
     re.I,
 )
 
@@ -141,28 +159,33 @@ NOT_ROLE_PATTERN = re.compile(
 
 # 查驗結果特殊格式
 ASTERISK_RESULT = re.compile(
-    r"([\w][\w\s]{1,25}?)\s+\*is\s+(?:a\s+)?(human|werewolf|wolf)\*",
+    NAME_SPAN + r"\s+\*is\s+(?:a\s+)?(human|werewolf|wolf)\*",
     re.I,
 )
 
 # 系統結構性事件
 DAY_HEADER = re.compile(r"^={3,}\s*Day\s*(\d+)\s*={3,}", re.I | re.M)
 EXECUTION_RESULT = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+was\s+executed\s+by\s+the\s+villagers",
+    NAME_SPAN + r"\s+was\s+executed\s+by\s+the\s+villagers",
     re.I,
 )
 WOLF_ATTACK = re.compile(
-    r"([\w][\w\s]{1,30}?)\s+was\s+found\s+in\s+a\s+gruesome\s+state",
+    NAME_SPAN + r"\s+was\s+found\s+in\s+a\s+gruesome\s+state",
     re.I,
 )
 VOTE_TALLY = re.compile(
-    r"([\w][\w\s]{1,30}?):\s+(\d+)\s+vote",
+    NAME_SPAN + r":\s+(\d+)\s+vote",
     re.I,
 )
 RESULT_REPORT = re.compile(
     r"[\[【(（]?\*{0,2}\s*([A-Za-z][A-Za-z\s-]{1,35}?)(?:-san|-chan|-kun|-nee|sama)?\s+"
     r"(?:is|was|isn['’]t|is not)\s+(?:a\s+)?"
     r"(human|white|black|werewolf|wolf|not\s+a\s+werewolf|not\s+the\s+werewolf)\b",
+    re.I,
+)
+RESULT_PREFIX_REPORT = re.compile(
+    r"[\[【(（]?\*{0,2}\s*(human|white|black|werewolf|wolf)\s*[\]】)）:]?\s+"
+    + NAME_SPAN,
     re.I,
 )
 THIRD_PERSON_CLAIM = re.compile(
@@ -422,10 +445,8 @@ class ParserAgent:
                 features[target].seer_white += 3 
                 features[target].attacked_by_wolf = True
                 
-        for m in re.finditer(r"([\w][\w\s]{1,30}?)\s+suddenly\s+died", text, re.I):
-            target = self.resolve_name(m.group(1), alias_map)
-            if target:
-                features[target].attacked_by_wolf = True
+        # Sudden death is caused by inactivity, not by a wolf attack; any role
+        # can die this way, so it should not be treated as non-wolf evidence.
 
         # 投票tally：得票多的人是全村懷疑對象
         for m in VOTE_TALLY.finditer(text):
@@ -539,6 +560,24 @@ class ParserAgent:
                         feat.reported_white_results += 1
                         feat.reported_result_targets.append((target, "white"))
 
+            for m in RESULT_PREFIX_REPORT.finditer(message.text):
+                result_type = m.group(1).lower()
+                target = resolve(m.group(2))
+                if not target or target == speaker:
+                    continue
+                high_confidence = self.is_high_confidence_result(message.text, m.start(), m.end())
+                is_black = "black" in result_type or "wolf" in result_type
+                if is_black:
+                    features[target].seer_black += 1
+                    if high_confidence:
+                        feat.reported_black_results += 1
+                        feat.reported_result_targets.append((target, "black"))
+                else:
+                    features[target].seer_white += 1
+                    if high_confidence:
+                        feat.reported_white_results += 1
+                        feat.reported_result_targets.append((target, "white"))
+
             for m in THIRD_PERSON_CLAIM.finditer(message.text):
                 target = resolve(m.group(1))
                 role = m.group(2).title()
@@ -555,66 +594,53 @@ class ParserAgent:
         return features
 
     def _inject_langchain_hints(self, characters: list[str], text: str, features: dict[str, PlayerFeatures]) -> None:
-        if not self.use_langchain or not self.llm or not self.llm.available:
-            return
-        
-        if len(text) > 12000:
-            snippet = text[:4000] + "\n...[MIDDLE OMITTED]...\n" + text[-8000:]
-        if len(text) > 18000:
-            snippet = text[:2000] + "\n...[MIDDLE OMITTED]...\n" + text[-14000:]
-        else:
-            snippet = text
+            if not self.use_langchain or not self.llm or not self.llm.available:
+                return
             
-        hints = self.llm.invoke_json(
-            system_prompt=(
-                "You are a werewolf-log parser agent. "
-                "Extract only high-confidence structured hints. "
-                "Pay special attention to the END of the log where players often reveal their true roles in the epilogue. "
-                "Return strict JSON with keys: role_claims, suspicious_wolves, trusted_towns. "
-                "Each key maps player names to integer scores (0-10)."
-                "You are an expert werewolf log analyzer. "
-                "Read the game log, especially the END of the log (Epilogue), where players chat out-of-character and reveal their TRUE roles. "
-                "Identify the REAL roles of the players based on the ending. "
-                "Return a JSON object with these keys: 'werewolves', 'seer', 'medium', 'hunter', 'madman'. "
-                "The value for each key MUST be a list of player names who ACTUALLY had that role."
-            ),
-            user_prompt=(
-                f"Players: {characters}\n"
-                f"Log excerpt:\n{snippet}\n"
-                "Return JSON only."
-            ),
-        )
-        role_claims = hints.get("role_claims", {})
-        if isinstance(role_claims, dict):
-            for role, name_scores in role_claims.items():
-                if role not in ROLE_ORDER:
-                    continue
-                if not isinstance(name_scores, dict):
-                    continue
-                for name, value in name_scores.items():
-                    if name in features:
-                        try:
-                            features[name].claim_counts[role] += int(value)
-                        except (TypeError, ValueError):
-                            pass
+            # 修正長度截斷邏輯，確保能精準抓到含有復盤的結尾
+            if len(text) > 16000:
+                snippet = text[:3000] + "\n...[MIDDLE OMITTED]...\n" + text[-13000:]
+            else:
+                snippet = text
+                
+            hints = self.llm.invoke_json(
+                system_prompt=(
+                    "You are an expert werewolf log analyzer. "
+                    "Read the game log, especially the END of the log (Epilogue), where players chat out-of-character and reveal their TRUE roles. "
+                    "Identify the REAL roles of the players based on the ending. "
+                    "Return a strict JSON object with EXACTLY these keys: 'Werewolf', 'Seer', 'Medium', 'Hunter', 'Madman'. "
+                    "The value for each key MUST be a list of player names who ACTUALLY had that role. "
+                    "If you are not sure about a role, leave its list empty."
+                ),
+                user_prompt=(
+                    f"Players: {characters}\n"
+                    f"Log excerpt:\n{snippet}\n"
+                    "Return JSON only."
+                ),
+            )
+            
+            if not isinstance(hints, dict):
+                return
 
-        suspicious_wolves = hints.get("suspicious_wolves", {})
-        if isinstance(suspicious_wolves, dict):
-            for name, value in suspicious_wolves.items():
-                if name in features:
-                    try:
-                        features[name].keyword_counts["wolf_terms"] += int(value)
-                    except (TypeError, ValueError):
-                        pass
+            # 動態建立一個 mapping 函數，把 LLM 抓到的名單轉成 features 的 boolean 開關
+            alias_map = self.build_alias_map(characters)
+            
+            def apply_epilogue_roles(json_key: str, attr_name: str):
+                names = hints.get(json_key, [])
+                if isinstance(names, list):
+                    for raw_name in names:
+                        if not isinstance(raw_name, str):
+                            continue
+                        resolved = self.resolve_name(raw_name, alias_map)
+                        if resolved and resolved in features:
+                            setattr(features[resolved], attr_name, True)
 
-        trusted_towns = hints.get("trusted_towns", {})
-        if isinstance(trusted_towns, dict):
-            for name, value in trusted_towns.items():
-                if name in features:
-                    try:
-                        features[name].keyword_counts["alignment_terms"] += int(value)
-                    except (TypeError, ValueError):
-                        pass
+            # 將 LLM 的輸出精準對接到 PlayerFeatures 的 epilogue 變數
+            apply_epilogue_roles("Werewolf", "epilogue_werewolf")
+            apply_epilogue_roles("Seer", "epilogue_seer")
+            apply_epilogue_roles("Medium", "epilogue_medium")
+            apply_epilogue_roles("Hunter", "epilogue_hunter")
+            apply_epilogue_roles("Madman", "epilogue_madman")
 
     def run(self, characters: Iterable[str], text: str) -> dict[str, PlayerFeatures]:
         character_list = self.extract_characters("", characters)
@@ -644,6 +670,9 @@ class ReasonerAgent:
                     "message_count": feat.message_count,
                     "claim_counts": dict(feat.claim_counts),
                     "keyword_counts": dict(feat.keyword_counts),
+                    # 【新增】讓 LLM 知道誰被狼咬死、誰被村莊票死，大幅減少幻覺
+                    "attacked_by_wolf": feat.attacked_by_wolf,
+                    "executed_by_villagers": feat.executed_by_villagers
                 }
             )
         hints = self.llm.invoke_json(
@@ -690,11 +719,11 @@ class ReasonerAgent:
         seer = (
             6.0 * claims["Seer"]
             - 1.2 * neg["Seer"]
-            + 1.75 * (features.reported_black_results + features.reported_white_results)
-            + 0.55 * kw["seer_terms"]
-            + 0.18 * kw["alignment_terms"]
+            + 2.35 * (features.reported_black_results + features.reported_white_results)
+            + 0.32 * kw["seer_terms"]
+            + 0.10 * kw["alignment_terms"]
             + 0.08 * kw["vote_terms"]
-            + 0.15 * active
+            + 0.08 * active
             - 2.50 * seer_black   
             + 0.30 * seer_white
         )
@@ -712,6 +741,7 @@ class ReasonerAgent:
         )
         hunter = (
             5.4 * claims["Hunter"]
+            - 1.15 * neg["Hunter"]
             + 0.85 * kw["hunter_terms"]
             + 0.10 * kw["vote_terms"]
             + 0.10 * active
@@ -720,6 +750,7 @@ class ReasonerAgent:
         )
         madman = (
             3.3 * claims["Madman"]
+            - 0.75 * neg["Madman"]
             + 1.15 * conflict
             + 0.20 * mentions["Madman"]
             + 0.08 * kw["wolf_terms"]
