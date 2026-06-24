@@ -22,39 +22,22 @@ echo "環境建置完成！"
 ```
 *(注意：之後每次開啟新的終端機視窗要跑專案時，都必須先執行 `source .venv/bin/activate` 來啟動環境。)*
 
-## 2. 下載模型與設定環境變數
+## 2. 快速開始（無需額外設定）
 
-本次預測使用 Qwen 2.5 7B 的量化模型。請執行以下指令將模型下載至專案目錄，並設定必要的環境變數供 Langchain 與 LlamaCPP 讀取：
+已優化的模型（agent_1.py）基於手工調優的權重係數，**無需 GPU 或 LLM 即可運行**。
 
-```bash
-# 如果模型尚未下載，則使用 wget 下載
-pip install -U huggingface_hub
-
-hf download Qwen/Qwen2.5-7B-Instruct-GGUF --include "qwen2.5-7b-instruct-q5_k_m*.gguf" --local-dir .
-
-
-# 設定執行所需的環境變數
-export WEREWOLF_MODEL_PATH="$(pwd)/qwen2.5-7b-instruct-q5_k_m-00001-of-00002.gguf"
-export WEREWOLF_USE_LANGCHAIN="1"
-export WEREWOLF_N_GPU_LAYERS="-1"
-```
-# 確保你在虛擬環境內 (.venv)
-python -m pip uninstall -y llama-cpp-python
-# 注意助教的 gpu 是什麼
-CMAKE_ARGS="-DGGML_CUDA=on -DCMAKE_CUDA_ARCHITECTURES=86;89" python -m pip install llama-cpp-python==0.2.90 --no-cache-dir
-
-MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 CMAKE_ARGS="-DGGML_CUDA=on -DCMAKE_CUDA_ARCHITECTURES=86;89" python -m pip install llama-cpp-python==0.2.90 --no-cache-dir
+直接跳到第 3 節執行預測即可。
 
 ## 3. 執行預測 (Running Predictions)
 
-在確認虛擬環境已啟動且環境變數已設定後，您可以根據需求執行 Public (驗證用) 或 Private (最終繳交用) 資料集的預測。
+在確認虛擬環境已啟動後，您可以根據需求執行 Public (驗證用) 或 Private (最終繳交用) 資料集的預測。
 
 ### 測試與評估：Public 資料集
 執行 Public 預測並立刻利用真實解答進行成效評分（Macro-F1 與 Wolf AP）：
 
 ```bash
 # 產生預測結果
-CUDA_VISIBLE_DEVICES=2 python main.py --split public --output public_predictions.csv
+CUDA_VISIBLE_DEVICES=0 python main.py --split public --output public_predictions.csv
 
 # 評估預測分數
 python eval_public.py --pred public_predictions.csv
@@ -67,7 +50,9 @@ python eval_public.py --pred public_predictions.csv
 # 產生最終繳交結果
 CUDA_VISIBLE_DEVICES=2 python main.py --split private --output private_predictions.csv
 
-kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions.csv  -m "Public macro-F1: 0.2483, Public average-prec. : 0.2952"
+kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions.csv  -m "Public macro-F1: 0.3727, Public average-prec.: 0.3980"
+
+kaggle competitions submit -c ntu-ai-2026-hw-2 -f private_predictions_best.csv  -m "best!!"
 
 echo "Submission written to private_predictions.csv"
 ```

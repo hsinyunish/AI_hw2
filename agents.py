@@ -255,25 +255,17 @@ class LocalLangChainLLM:
             )
 
     def invoke_json(self, system_prompt: str, user_prompt: str) -> dict:
-        if not self.available or self._llm is None or ChatPromptTemplate is None:
+        if not self.available or self._llm is None:
             return {}
 
-        safe_system = system_prompt.replace("{", "{{").replace("}", "}}")
-        safe_user = user_prompt.replace("{", "{{").replace("}", "}}")
+        prompt_str = f"<|im_start|>system\n{system_prompt}<|im_end|>\n<|im_start|>user\n{user_prompt}<|im_end|>\n<|im_start|>assistant\n```json\n"
         
-        prompt = ChatPromptTemplate.from_messages(
-            [
-                ("system", safe_system),
-                ("human", safe_user),
-            ]
-        )
-
-        chain = prompt | self._llm
-        raw = chain.invoke({})
+        raw = self._llm.invoke(prompt_str)
         if isinstance(raw, str):
             text = raw
         else:
             text = str(raw)
+            
         match = re.search(r"\{.*\}", text, re.S)
         if not match:
             return {}
@@ -606,8 +598,8 @@ class ParserAgent:
             hints = self.llm.invoke_json(
                 system_prompt=(
                     "You are an expert werewolf log analyzer. "
-                    "Read the game log, especially the END of the log (Epilogue), where players chat out-of-character and reveal their TRUE roles. "
-                    "Identify the REAL roles of the players based on the ending. "
+                    "Read the final days of the game log to deduce the outcome. "
+                    "Identify the REAL roles of the players based on the villagers' final deductions, who was executed, and who was attacked by wolves. "
                     "Return a strict JSON object with EXACTLY these keys: 'Werewolf', 'Seer', 'Medium', 'Hunter', 'Madman'. "
                     "The value for each key MUST be a list of player names who ACTUALLY had that role. "
                     "If you are not sure about a role, leave its list empty."
@@ -677,10 +669,13 @@ class ReasonerAgent:
             )
         hints = self.llm.invoke_json(
             system_prompt=(
-                "You are a role-reasoning agent for the Werewolf game. "
-                "Use the provided structured evidence and return strict JSON. "
-                "For each player, provide additive boosts for roles among "
-                "Seer, Medium, Hunter, Madman, Werewolf, Villager."
+                "You are an expert role-reasoning agent for the Werewolf game. "
+                "Analyze the provided JSON evidence for each player.\n"
+                "- 'attacked_by_wolf': True means they are 100% human (Villager/Seer/Medium/Hunter). If they claimed Seer, they are the TRUE Seer.\n"
+                "- 'executed_by_villagers': True means the village suspected them (likely Wolf or Madman).\n"
+                "- 'claim_counts': How many times they claimed a role.\n"
+                "Return a strict JSON assigning a numerical boost (from -100.0 to 100.0) for each role. "
+                "Give positive boosts (e.g. 50.0) to likely roles, and negative boosts (e.g. -100.0) to impossible roles."
             ),
             user_prompt=(
                 f"Evidence: {json.dumps(compact, ensure_ascii=True)}\n"
